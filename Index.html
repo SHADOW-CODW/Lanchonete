@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dona Ana Pizzaria &amp; Hamburgueria — Delivery &amp; Eventos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      background-color: #0F0F10;
+      color: #F5F5F5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    const MENU_ITEMS = [
+      {
+        id: 'x-arvore-natal',
+        category: 'Especiais',
+        name: 'Combo Árvore de Natal Dona Ana',
+        description: 'Super lanche artesanal recheado com bacon crocante, cheddar cremoso, milho, batata palha e molhos da casa.',
+        price: 59.90,
+        badge: 'Destaque',
+        image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80',
+        sizes: [
+          { label: 'Individual', add: 0 },
+          { label: 'Duplo (Serve 2)', add: 28.00 },
+          { label: 'Família (Serve 4)', add: 55.00 }
+        ]
+      },
+      {
+        id: 'pizza-calabresa-bacon',
+        category: 'Pizzas',
+        name: 'Pizza Especial Dona Ana',
+        description: 'Massa artesanal de fermentação lenta, molho de tomate pelado, mussarela, calabresa, bacon e borda recheada.',
+        price: 64.90,
+        badge: 'Mais Pedida',
+        image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80',
+        sizes: [
+          { label: 'Média (6 fatias)', add: 0 },
+          { label: 'Grande (8 fatias)', add: 15.00 },
+          { label: 'Gigante (12 fatias)', add: 30.00 }
+        ]
+      },
+      {
+        id: 'burger-artesanal',
+        category: 'Hambúrgueres',
+        name: 'Dona Ana Smash Duplo',
+        description: 'Dois blends bovinos 120g na chapa, duplo cheddar derretido, cebola caramelizada e maionese verde no pão brioche.',
+        price: 36.90,
+        badge: '',
+        image: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=800&q=80',
+        sizes: [
+          { label: 'Só o Lanche', add: 0 },
+          { label: 'Combo (+ Fritas e Refri)', add: 16.00 }
+        ]
+      },
+      {
+        id: 'batata-cheddar-bacon',
+        category: 'Porções',
+        name: 'Batata Suprema Cheddar & Bacon',
+        description: 'Porção generosa de batata frita crocante coberta com creme de cheddar quente e cubos de bacon dourado.',
+        price: 32.00,
+        badge: '',
+        image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80',
+        sizes: [
+          { label: 'Porção M', add: 0 },
+          { label: 'Porção G', add: 14.00 }
+        ]
+      },
+      {
+        id: 'coca-2l',
+        category: 'Bebidas',
+        name: 'Coca-Cola Original 2L',
+        description: 'Refrigerante bem gelado para acompanhar seu pedido.',
+        price: 15.00,
+        badge: '',
+        image: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=800&q=80',
+        sizes: [
+          { label: '2 Litros', add: 0 },
+          { label: 'Lata 350ml', add: -8.00 }
+        ]
+      }
+    ];
+
+    const EXTRAS = [
+      { id: 'bacon-extra', label: 'Bacon Extra Crocante', price: 6.00 },
+      { id: 'cheddar-extra', label: 'Cheddar Cremoso Extra', price: 5.00 },
+      { id: 'molho-casa', label: 'Maionese Verde da Casa', price: 3.50 }
+    ];
+
+    const CATEGORIES = ['Todos', 'Especiais', 'Hambúrgueres', 'Pizzas', 'Porções', 'Bebidas'];
+
+    const DEFAULT_EVENT_CONFIG = {
+      weekdayPrice: 450,
+      weekendPrice: 690,
+      depositPercent: 30,
+      whatsapp: '5569999999999',
+      blockedDates: []
+    };
+
+    const EVENT_TYPES = [
+      { id: 'aniversario', label: 'Aniversário', multiplier: 1.0 },
+      { id: 'confraternizacao', label: 'Confraternização', multiplier: 1.15 },
+      { id: 'casamento', label: 'Casamento / Noivado', multiplier: 1.35 },
+      { id: 'corporativo', label: 'Evento Corporativo', multiplier: 1.2 }
+    ];
+
+    const formatBRL = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    function loadLS(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveLS(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {}
+    }
+
+    function MonthlyCalendar({ year, month, selectedDate, onSelectDate, blockedDates, reservations }) {
+      const monthNames = [
+        'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+        'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+      ];
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const reservedDates = reservations.map((r) => r.date);
+
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) cells.push(null);
+      for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+      return (
+        <div className="bg-[#171719] border border-white/10 rounded-2xl p-4">
+          <div className="text-center font-bold text-base mb-3 text-white">
+            {monthNames[month]} {year}
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-zinc-400 mb-2">
+            {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((w, i) => (
+              <div key={i}>{w}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {cells.map((day, idx) => {
+              if (!day) return <div key={idx} />;
+              const iso = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+              const isBlocked = blockedDates.includes(iso);
+              const isReserved = reservedDates.includes(iso);
+              const isSelected = selectedDate === iso;
+              const disabled = isBlocked || isReserved;
+
+              let cls = 'bg-zinc-800/80 text-white hover:bg-zinc-700';
+              if (isBlocked) cls = 'bg-zinc-900 text-zinc-600 line-through cursor-not-allowed';
+              if (isReserved) cls = 'bg-[#EA1D2C]/25 text-[#EA1D2C] border border-[#EA1D2C]/40 cursor-not-allowed';
+              if (isSelected) cls = 'bg-[#EA1D2C] text-white font-bold ring-2 ring-amber-400';
+
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onSelectDate(iso)}
+                  className={'h-9 rounded-lg text-xs transition flex items-center justify-center ' + cls}
+                >
+                  {day}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-center gap-4 mt-4 text-[11px] text-zinc-400">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-zinc-700 inline-block"></span> Disponível
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#EA1D2C]/50 inline-block"></span> Reservada
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-zinc-900 border border-zinc-700 inline-block"></span> Bloqueada
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('inicio');
+      const [search, setSearch] = useState('');
+      const [selectedCategory, setSelectedCategory] = useState('Todos');
+      const [address, setAddress] = useState(() => loadLS('da_address', 'Porto Velho - RO'));
+      const [bannerImage, setBannerImage] = useState(() =>
+        loadLS('da_banner', 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1200&q=80')
+      );
+      const [customImages, setCustomImages] = useState(() => loadLS('da_images', {}));
+      const [favorites, setFavorites] = useState(() => loadLS('da_favs', []));
+      const [bag, setBag] = useState(() => loadLS('da_bag', []));
+      const [orders, setOrders] = useState(() => loadLS('da_orders', []));
+      const [reservations, setReservations] = useState(() => loadLS('da_reservations', []));
+      const [eventConfig, setEventConfig] = useState(() => loadLS('da_event_config', DEFAULT_EVENT_CONFIG));
+      const [notifications, setNotifications] = useState(() => loadLS('da_notifs', []));
+
+      const [modalProduct, setModalProduct] = useState(null);
+      const [modalSizeIdx, setModalSizeIdx] = useState(0);
+      const [modalExtras, setModalExtras] = useState([]);
+      const [modalNote, setModalNote] = useState('');
+      const [modalQty, setModalQty] = useState(1);
+
+      const [showNotifs, setShowNotifs] = useState(false);
+      const [toast, setToast] = useState(null);
+      const [coupon, setCoupon] = useState('');
+      const [appliedCoupon, setAppliedCoupon] = useState(null);
+
+      // Admin oculto
+      const [isAdmin, setIsAdmin] = useState(false);
+      const [showAdminLogin, setShowAdminLogin] = useState(false);
+      const [adminPin, setAdminPin] = useState('');
+      const [adminError, setAdminError] = useState('');
+      const logoClicks = useRef(0);
+      const logoTimer = useRef(null);
+
+      // Eventos
+      const [calMonth, setCalMonth] = useState(11);
+      const [calYear, setCalYear] = useState(2026);
+      const [evDate, setEvDate] = useState('');
+      const [evType, setEvType] = useState('aniversario');
+      const [evName, setEvName] = useState('');
+      const [evPhone, setEvPhone] = useState('');
+      const [evGuests, setEvGuests] = useState('30');
+      const [evNotes, setEvNotes] = useState('');
+      const [evPixModal, setEvPixModal] = useState(null);
+
+      useEffect(() => saveLS('da_address', address), [address]);
+      useEffect(() => saveLS('da_banner', bannerImage), [bannerImage]);
+      useEffect(() => saveLS('da_images', customImages), [customImages]);
+      useEffect(() => saveLS('da_favs', favorites), [favorites]);
+      useEffect(() => saveLS('da_bag', bag), [bag]);
+      useEffect(() => saveLS('da_orders', orders), [orders]);
+      useEffect(() => saveLS('da_reservations', reservations), [reservations]);
+      useEffect(() => saveLS('da_event_config', eventConfig), [eventConfig]);
+      useEffect(() => saveLS('da_notifs', notifications), [notifications]);
+
+      const pushNotif = (title, msg) => {
+        const n = { id: Date.now(), title, msg, time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) };
+        setNotifications((prev) => [n, ...prev].slice(0, 20));
+        setToast(n);
+        setTimeout(() => setToast(null), 3200);
+      };
+
+      const handleLogoTap = () => {
+        logoClicks.current += 1;
+        clearTimeout(logoTimer.current);
+        logoTimer.current = setTimeout(() => { logoClicks.current = 0; }, 1200);
+        if (logoClicks.current >= 3) {
+          logoClicks.current = 0;
+          setShowAdminLogin(true);
+        }
+      };
+
+      const handleAdminLogin = (e) => {
+        e.preventDefault();
+        if (adminPin === 'donaana2026') {
+          setIsAdmin(true);
+          setShowAdminLogin(false);
+          setAdminPin('');
+          setAdminError('');
+          setActiveTab('admin');
+          pushNotif('Modo Admin Ativado', 'Painel de gerenciamento desbloqueado.');
+        } else {
+          setAdminError('Senha incorreta. Tente novamente.');
+        }
+      };
+
+      const handleUploadImage = (file, targetId) => {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          if (targetId === 'banner') {
+            setBannerImage(ev.target.result);
+            pushNotif('Banner atualizado!', 'Sua foto real foi aplicada na tela inicial.');
+          } else {
+            setCustomImages((prev) => ({ ...prev, [targetId]: ev.target.result }));
+            pushNotif('Foto atualizada!', 'Imagem real salva neste dispositivo.');
+          }
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const toggleFavorite = (id) => {
+        setFavorites((prev) =>
+          prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+        );
+      };
+
+      const filteredMenu = useMemo(() => {
+        return MENU_ITEMS.filter((item) => {
+          const matchCat = selectedCategory === 'Todos' || item.category === selectedCategory;
+          const matchSearch =
+            item.name.toLowerCase().includes(search.toLowerCase()) ||
+            item.description.toLowerCase().includes(search.toLowerCase());
+          return matchCat && matchSearch;
+        });
+      }, [selectedCategory, search]);
+
+      const openProduct = (p) => {
+        setModalProduct(p);
+        setModalSizeIdx(0);
+        setModalExtras([]);
+        setModalNote('');
+        setModalQty(1);
+      };
+
+      const addToBag = () => {
+        if (!modalProduct) return;
+        const sizeObj = modalProduct.sizes[modalSizeIdx];
+        const extrasList = EXTRAS.filter((e) => modalExtras.includes(e.id));
+        const unitPrice = modalProduct.price + sizeObj.add + extrasList.reduce((a, b) => a + b.price, 0);
+        const entry = {
+          uid: Date.now(),
+          id: modalProduct.id,
+          name: modalProduct.name,
+          image: customImages[modalProduct.id] || modalProduct.image,
+          size: sizeObj.label,
+          extras: extrasList.map((e) => e.label),
+          note: modalNote,
+          qty: modalQty,
+          unitPrice
+        };
+        setBag((prev) => [...prev, entry]);
+        setModalProduct(null);
+        pushNotif('Adicionado à sacola', modalQty + 'x ' + modalProduct.name);
+      };
+
+      const subtotal = bag.reduce((acc, item) => acc + item.unitPrice * item.qty, 0);
+      const discount = appliedCoupon === 'NATAL10' ? subtotal * 0.1 : appliedCoupon === 'DONAANA' ? Math.min(10, subtotal) : 0;
+      const total = Math.max(0, subtotal - discount);
+
+      const applyCoupon = () => {
+        const code = coupon.trim().toUpperCase();
+        if (code === 'NATAL10' || code === 'DONAANA') {
+          setAppliedCoupon(code);
+          pushNotif('Cupom aplicado!', 'Código ' + code + ' ativado com sucesso.');
+        } else {
+          pushNotif('Cupom inválido', 'Use NATAL10 ou DONAANA.');
+        }
+      };
+
+      const finalizeOrder = () => {
+        if (bag.length === 0) return;
+        const newOrder = {
+          id: '#' + Math.floor(1000 + Math.random() * 9000),
+          items: bag,
+          total,
+          address,
+          status: 'Confirmado',
+          date: new Date().toLocaleString('pt-BR')
+        };
+        setOrders((prev) => [newOrder, ...prev]);
+        setBag([]);
+        setAppliedCoupon(null);
+        setCoupon('');
+        pushNotif('Pedido enviado!', 'Pedido ' + newOrder.id + ' registrado.');
+        const lines = newOrder.items.map((i) => '- ' + i.qty + 'x ' + i.name + ' (' + i.size + ')').join('\n');
+        const msgText = 'Olá, Dona Ana! Novo pedido ' + newOrder.id + ':\n' + lines + '\nTotal: ' + formatBRL(newOrder.total) + '\nEndereço: ' + address;
+        window.open('https://wa.me/' + eventConfig.whatsapp + '?text=' + encodeURIComponent(msgText), '_blank');
+      };
+
+      const eventEstimate = useMemo(() => {
+        if (!evDate) return null;
+        const d = new Date(evDate + 'T12:00:00');
+        const isWeekend = d.getDay() === 0 || d.getDay() === 6 || d.getDay() === 5;
+        const base = isWeekend ? Number(eventConfig.weekendPrice) : Number(eventConfig.weekdayPrice);
+        const typeObj = EVENT_TYPES.find((t) => t.id === evType) || EVENT_TYPES[0];
+        const totalEv = base * typeObj.multiplier;
+        const deposit = totalEv * (Number(eventConfig.depositPercent) / 100);
+        return { isWeekend, base, typeLabel: typeObj.label, totalEv, deposit };
+      }, [evDate, evType, eventConfig]);
+
+      const submitReservation = (e) => {
+        e.preventDefault();
+        if (!evDate || !evName.trim() || !evPhone.trim() || !eventEstimate) {
+          pushNotif('Campos obrigatórios', 'Escolha uma data e preencha nome e WhatsApp.');
+          return;
+        }
+        const res = {
+          id: 'EV-' + Math.floor(1000 + Math.random() * 9000),
+          date: evDate,
+          type: eventEstimate.typeLabel,
+          name: evName.trim(),
+          phone: evPhone.trim(),
+          guests: evGuests,
+          notes: evNotes.trim(),
+          total: eventEstimate.totalEv,
+          deposit: eventEstimate.deposit,
+          status: 'Aguardando Sinal'
+        };
+        setEvPixModal(res);
+      };
+
+      const confirmPixPayment = () => {
+        if (!evPixModal) return;
+        const confirmed = { ...evPixModal, status: 'Confirmada' };
+        setReservations((prev) => [confirmed, ...prev]);
+        setEvPixModal(null);
+        setEvDate('');
+        setEvName('');
+        setEvPhone('');
+        setEvNotes('');
+        pushNotif('Reserva confirmada!', 'Data ' + confirmed.date + ' garantida no calendário.');
+      };
+
+      const toggleBlockDate = (iso) => {
+        setEventConfig((prev) => {
+          const exists = prev.blockedDates.includes(iso);
+          return {
+            ...prev,
+            blockedDates: exists
+              ? prev.blockedDates.filter((d) => d !== iso)
+              : [...prev.blockedDates, iso]
+          };
+        });
+      };
+
+      return (
+        <div className="min-h-screen bg-[#0F0F10] text-zinc-100 pb-24 max-w-md mx-auto relative shadow-2xl border-x border-white/5">
+          {toast && (
+            <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm bg-zinc-900 border border-[#EA1D2C]/60 rounded-2xl p-3 shadow-xl flex items-start gap-3">
+              <div className="w-2.5 h-2.5 rounded-full bg-[#EA1D2C] mt-1.5 shrink-0"></div>
+              <div className="text-xs">
+                <div className="font-bold text-white">{toast.title}</div>
+                <div className="text-zinc-400">{toast.msg}</div>
+              </div>
+            </div>
+          )}
+
+          <header className="sticky top-0 z-30 bg-[#0F0F10]/95 backdrop-blur border-b border-white/5 px-4 py-3 flex items-center justify-between">
+            <div onClick={handleLogoTap} className="cursor-pointer select-none">
+              <div className="text-[11px] uppercase tracking-widest text-amber-400 font-bold">
+                Dona Ana Pizzaria &amp; Hamburgueria
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const next = prompt('Informe seu endereço de entrega:', address);
+                  if (next && next.trim()) setAddress(next.trim());
+                }}
+                className="text-sm font-semibold text-white flex items-center gap-1 mt-0.5"
+              >
+                <span>{address}</span>
+                <span className="text-[#EA1D2C] text-xs">▼</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowNotifs(!showNotifs)}
+              className="relative w-10 h-10 rounded-full bg-[#171719] border border-white/10 flex items-center justify-center text-lg"
+              aria-label="Notificações"
+            >
+              🔔
+              {notifications.length > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-[#EA1D2C] rounded-full"></span>
+              )}
+            </button>
+          </header>
+
+          {showNotifs && (
+            <div className="absolute right-4 top-16 z-40 w-80 bg-[#171719] border border-white/10 rounded-2xl shadow-2xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-bold text-sm">Notificações</span>
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setNotifications([])}
+                    className="text-xs text-[#EA1D2C]"
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
+              {notifications.length === 0 ? (
+                <p className="text-xs text-zinc-500 py-4 text-center">Nenhuma notificação ainda.</p>
+              ) : (
+                <div className="max-h-60 overflow-y-auto space-y-2">
+                  {notifications.map((n) => (
+                    <div key={n.id} className="bg-zinc-900 rounded-xl p-2.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="font-semibold text-white">{n.title}</span>
+                        <span className="text-zinc-500">{n.time}</span>
+                      </div>
+                      <p className="text-zinc-400 mt-0.5">{n.msg}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <main className="px-4 pt-4 space-y-5">
+            {activeTab === 'inicio' && (
+              <>
+                <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-[#171719]">
+                  <img
+                    src={bannerImage}
+                    alt="Destaque Dona Ana"
+                    className="w-full h-44 object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-4 flex flex-col justify-end">
+                    <span className="inline-block w-fit text-[10px] font-bold uppercase tracking-wider bg-[#EA1D2C] text-white px-2 py-0.5 rounded-full mb-1">
+                      Especial de Natal
+                    </span>
+                    <h1 className="text-lg font-extrabold leading-tight">
+                      Árvore de Natal de Lanche
+                    </h1>
+                    <p className="text-xs text-zinc-300 mt-0.5">
+                      Use o cupom <strong className="text-amber-400">NATAL10</strong> para 10% OFF no seu pedido.
+                    </p>
+                  </div>
+                  <label className="absolute top-3 right-3 bg-black/70 backdrop-blur border border-white/20 text-[11px] font-semibold px-2.5 py-1 rounded-full cursor-pointer">
+                    Trocar foto real
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleUploadImage(e.target.files[0], 'banner')}
+                    />
+                  </label>
+                </div>
+
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                  {CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ' + (
+                        selectedCategory === cat
+                          ? 'bg-[#EA1D2C] text-white'
+                          : 'bg-[#171719] text-zinc-300 border border-white/10'
+                      )}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-3">
+                  <h2 className="font-bold text-base">Cardápio</h2>
+                  {filteredMenu.map((item) => {
+                    const img = customImages[item.id] || item.image;
+                    const fav = favorites.includes(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        className="bg-[#171719] border border-white/10 rounded-2xl p-3 flex gap-3 items-center"
+                      >
+                        <div className="relative w-24 h-24 shrink-0 rounded-xl overflow-hidden">
+                          <img src={img} alt={item.name} className="w-full h-full object-cover" />
+                          <label
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute bottom-1 right-1 bg-black/75 text-[9px] px-1.5 py-0.5 rounded cursor-pointer text-white"
+                          >
+                            Foto
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => handleUploadImage(e.target.files[0], item.id)}
+                            />
+                          </label>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-bold text-sm leading-snug">{item.name}</h3>
+                            <button
+                              type="button"
+                              onClick={() => toggleFavorite(item.id)}
+                              className="text-base leading-none"
+                              aria-label="Favoritar"
+                            >
+                              {fav ? '❤️' : '🤍'}
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-zinc-400 line-clamp-2 mt-1">
+                            {item.description}
+                          </p>
+                          <div className="flex items-center justify-between mt-2">
+                            <span className="font-bold text-sm text-amber-400">
+                              {formatBRL(item.price)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openProduct(item)}
+                              className="bg-[#EA1D2C] hover:bg-red-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl"
+                            >
+                              Pedir
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {activeTab === 'busca' && (
+              <div className="space-y-4">
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar pizzas, hambúrgueres, porções..."
+                  className="w-full bg-[#171719] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#EA1D2C]"
+                />
+                <div className="space-y-3">
+                  {filteredMenu.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => openProduct(item)}
+                      className="w-full text-left bg-[#171719] border border-white/10 rounded-2xl p-3 flex items-center gap-3"
+                    >
+                      <img
+                        src={customImages[item.id] || item.image}
+                        alt={item.name}
+                        className="w-16 h-16 rounded-xl object-cover shrink-0"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-bold text-sm truncate">{item.name}</div>
+                        <div className="text-xs text-zinc-400 truncate">{item.description}</div>
+                        <div className="text-xs font-bold text-amber-400 mt-1">{formatBRL(item.price)}</div>
+                      </div>
+                    </button>
+                  ))}
+                  {filteredMenu.length === 0 && (
+                    <p className="text-center text-sm text-zinc-500 py-8">Nenhum item encontrado.</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'eventos' && (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-lg font-extrabold">Reserva de Eventos</h2>
+                  <p className="text-xs text-zinc-400">
+                    Escolha uma data disponível, confira o valor e confirme sua reserva com o sinal via Pix.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between bg-[#171719] border border-white/10 rounded-xl px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (calMonth === 0) { setCalMonth(11); setCalYear((y) => y - 1); }
+                      else setCalMonth((m) => m - 1);
+                    }}
+                    className="px-2 py-1 text-sm font-bold text-zinc-300"
+                  >
+                    ◀
+                  </button>
+                  <span className="text-xs font-semibold text-zinc-300">Mudar mês</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (calMonth === 11) { setCalMonth(0); setCalYear((y) => y + 1); }
+                      else setCalMonth((m) => m + 1);
+                    }}
+                    className="px-2 py-1 text-sm font-bold text-zinc-300"
+                  >
+                    ▶
+                  </button>
+                </div>
+
+                <MonthlyCalendar
+                  year={calYear}
+                  month={calMonth}
+                  selectedDate={evDate}
+                  onSelectDate={setEvDate}
+                  blockedDates={eventConfig.blockedDates}
+                  reservations={reservations}
+                />
+
+                <form onSubmit={submitReservation} className="bg-[#171719] border border-white/10 rounded-2xl p-4 space-y-3">
+                  <div className="text-sm font-bold">
+                    {evDate ? 'Data selecionada: ' + evDate : 'Selecione uma data no calendário'}
+                  </div>
+
+                  <div>
+                    <label className="text-xs text-zinc-400 block mb-1">Tipo de evento</label>
+                    <select
+                      value={evType}
+                      onChange={(e) => setEvType(e.target.value)}
+                      className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"
+                    >
+                      {EVENT_TYPES.map((t) => (
+                        <option key={t.id} value={t.id}>{t.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {eventEstimate && (
+                    <div className="bg-zinc-900 border border-amber-500/30 rounded-xl p-3 text-xs space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">Tarifa ({eventEstimate.isWeekend ? 'Fim de semana' : 'Dia de semana'})</span>
+                        <span className="font-semibold">{formatBRL(eventEstimate.totalEv)}</span>
+                      </div>
+                      <div className="flex justify-between text-amber-400 font-bold text-sm pt-1 border-t border-white/10">
+                        <span>Sinal ({eventConfig.depositPercent}%) para confirmar</span>
+                        <span>{formatBRL(eventEstimate.deposit)}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  <input
+                    type="text"
+                    required
+                    value={evName}
+                    onChange={(e) => setEvName(e.target.value)}
+                    placeholder="Seu nome completo"
+                    className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="tel"
+                      required
+                      value={evPhone}
+                      onChange={(e) => setEvPhone(e.target.value)}
+                      placeholder="WhatsApp"
+                      className="bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      value={evGuests}
+                      onChange={(e) => setEvGuests(e.target.value)}
+                      placeholder="Convidados"
+                      className="bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"
+                    />
+                  </div>
+                  <textarea
+                    rows="2"
+                    value={evNotes}
+                    onChange={(e) => setEvNotes(e.target.value)}
+                    placeholder="Observações (opcional)"
+                    className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full bg-[#EA1D2C] hover:bg-red-700 text-white font-bold py-3 rounded-xl text-sm"
+                  >
+                    Solicitar Reserva &amp; Pagar Sinal
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {activeTab === 'sacola' && (
+              <div className="space-y-4">
+                <h2 className="text-lg font-extrabold">Sua Sacola</h2>
+                {bag.length === 0 ? (
+                  <div className="bg-[#171719] border border-white/10 rounded-2xl p-6 text-center text-sm text-zinc-400">
+                    Sua sacola está vazia.
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-2.5">
+                      {bag.map((item) => (
+                        <div key={item.uid} className="bg-[#171719] border border-white/10 rounded-2xl p-3 flex gap-3 items-center">
+                          <img src={item.image} alt={item.name} className="w-16 h-16 rounded-xl object-cover" />
+                          <div className="flex-1 min-w-0">
+                            <div className="font-bold text-sm truncate">{item.qty}x {item.name}</div>
+                            <div className="text-[11px] text-zinc-400">{item.size}</div>
+                            {item.extras.length > 0 && (
+                              <div className="text-[11px] text-zinc-500">+ {item.extras.join(', ')}</div>
+                            )}
+                            <div className="text-xs font-bold text-amber-400 mt-1">
+                              {formatBRL(item.unitPrice * item.qty)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setBag((prev) => prev.filter((x) => x.uid !== item.uid))}
+                            className="text-xs text-zinc-400 hover:text-[#EA1D2C] px-2"
+                          >
+                            Remover
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={coupon}
+                        onChange={(e) => setCoupon(e.target.value)}
+                        placeholder="Cupom (ex: NATAL10)"
+                        className="flex-1 bg-[#171719] border border-white/10 rounded-xl px-3 py-2 text-sm text-white uppercase"
+                      />
+                      <button
+                        type="button"
+                        onClick={applyCoupon}
+                        className="bg-zinc-800 border border-white/10 px-4 rounded-xl text-xs font-bold"
+                      >
+                        Aplicar
+                      </button>
+                    </div>
+
+                    <div className="bg-[#171719] border border-white/10 rounded-2xl p-4 space-y-2 text-sm">
+                      <div className="flex justify-between text-zinc-400">
+                        <span>Subtotal</span>
+                        <span>{formatBRL(subtotal)}</span>
+                      </div>
+                      {discount > 0 && (
+                        <div className="flex justify-between text-emerald-400">
+                          <span>Desconto ({appliedCoupon})</span>
+                          <span>-{formatBRL(discount)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between font-extrabold text-base pt-2 border-t border-white/10">
+                        <span>Total</span>
+                        <span className="text-amber-400">{formatBRL(total)}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={finalizeOrder}
+                      className="w-full bg-[#EA1D2C] hover:bg-red-700 text-white font-bold py-3.5 rounded-xl text-sm"
+                    >
+                      Finalizar Pedido no WhatsApp
+                    </button>
+                  </>
+                )}
+
+                {orders.length > 0 && (
+                  <div className="pt-4 space-y-2">
+                    <h3 className="font-bold text-sm text-zinc-300">Seus Pedidos Recentes</h3>
+                    {orders.map((o) => (
+                      <div key={o.id} className="bg-[#171719] border border-white/10 rounded-xl p-3 text-xs">
+                        <div className="flex justify-between font-bold">
+                          <span>Pedido {o.id}</span>
+                          <span className="text-emerald-400">{o.status}</span>
+                        </div>
+                        <div className="text-zinc-400 mt-1">{o.date} — {formatBRL(o.total)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'admin' && isAdmin && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-extrabold text-amber-400">Painel Admin</h2>
+                  <button
+                    type="button"
+                    onClick={() => { setIsAdmin(false); setActiveTab('inicio'); }}
+                    className="text-xs bg-zinc-800 border border-white/10 px-3 py-1.5 rounded-lg"
+                  >
+                    Sair do Modo Admin
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="bg-[#171719] border border-white/10 rounded-xl p-3">
+                    <div className="text-[11px] text-zinc-400">Pedidos</div>
+                    <div className="text-xl font-extrabold">{orders.length}</div>
+                  </div>
+                  <div className="bg-[#171719] border border-white/10 rounded-xl p-3">
+                    <div className="text-[11px] text-zinc-400">Reservas</div>
+                    <div className="text-xl font-extrabold">{reservations.length}</div>
+                  </div>
+                </div>
+
+                <div className="bg-[#171719] border border-white/10 rounded-2xl p-4 space-y-3 text-xs">
+                  <div className="font-bold text-sm">Valores e Configurações de Eventos</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="text-zinc-400 block">Dia de semana (R$)</span>
+                      <input
+                        type="number"
+                        value={eventConfig.weekdayPrice}
+                        onChange={(e) => setEventConfig({ ...eventConfig, weekdayPrice: e.target.value })}
+                        className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2 py-1.5 text-white"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-zinc-400 block">Fim de semana (R$)</span>
+                      <input
+                        type="number"
+                        value={eventConfig.weekendPrice}
+                        onChange={(e) => setEventConfig({ ...eventConfig, weekendPrice: e.target.value })}
+                        className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2 py-1.5 text-white"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="text-zinc-400 block">Sinal (%)</span>
+                      <input
+                        type="number"
+                        value={eventConfig.depositPercent}
+                        onChange={(e) => setEventConfig({ ...eventConfig, depositPercent: e.target.value })}
+                        className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2 py-1.5 text-white"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-zinc-400 block">WhatsApp Loja</span>
+                      <input
+                        type="text"
+                        value={eventConfig.whatsapp}
+                        onChange={(e) => setEventConfig({ ...eventConfig, whatsapp: e.target.value })}
+                        className="w-full bg-zinc-900 border border-white/10 rounded-lg px-2 py-1.5 text-white"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div className="bg-[#171719] border border-white/10 rounded-2xl p-4 space-y-2 text-xs">
+                  <div className="font-bold text-sm">Bloquear / Desbloquear Data</div>
+                  <div className="flex gap-2">
+                    <input
+                      type="date"
+                      id="blockDateInput"
+                      className="flex-1 bg-zinc-900 border border-white/10 rounded-lg px-2 py-1.5 text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = document.getElementById('blockDateInput');
+                        if (el && el.value) toggleBlockDate(el.value);
+                      }}
+                      className="bg-[#EA1D2C] px-3 rounded-lg font-bold"
+                    >
+                      Alternar
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {eventConfig.blockedDates.map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => toggleBlockDate(d)}
+                        className="bg-zinc-900 border border-white/10 px-2 py-1 rounded text-[11px]"
+                      >
+                        {d} ✕
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-[#171719] border border-white/10 rounded-2xl p-4 space-y-2 text-xs">
+                  <div className="font-bold text-sm">Reservas Registradas</div>
+                  {reservations.length === 0 ? (
+                    <p className="text-zinc-500">Nenhuma reserva recebida ainda.</p>
+                  ) : (
+                    reservations.map((r) => (
+                      <div key={r.id} className="bg-zinc-900 rounded-xl p-2.5 flex justify-between items-center">
+                        <div>
+                          <div className="font-bold text-white">{r.name} — {r.date}</div>
+                          <div className="text-zinc-400">{r.type} | {r.guests} convidados | {r.phone}</div>
+                          <div className="text-amber-400">Sinal: {formatBRL(r.deposit)} ({r.status})</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setReservations((prev) => prev.filter((x) => x.id !== r.id))}
+                          className="text-[#EA1D2C] font-bold px-2"
+                        >
+                          Excluir
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            <footer className="pt-4 pb-6 text-center text-[11px] text-zinc-600">
+              <div>© 2026 Dona Ana Pizzaria &amp; Hamburgueria</div>
+              <button
+                type="button"
+                onClick={() => setShowAdminLogin(true)}
+                className="mt-1 underline text-zinc-600 hover:text-zinc-400"
+              >
+                Área Restrita
+              </button>
+            </footer>
+          </main>
+
+          {bag.length > 0 && activeTab !== 'sacola' && activeTab !== 'admin' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('sacola')}
+              className="fixed bottom-20 left-1/2 -translate-x-1/2 w-[92%] max-w-sm bg-[#EA1D2C] text-white rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between text-sm font-bold z-30"
+            >
+              <span className="bg-black/25 px-2 py-0.5 rounded-lg text-xs">
+                {bag.reduce((a, b) => a + b.qty, 0)}
+              </span>
+              <span>Ver sacola</span>
+              <span>{formatBRL(total)}</span>
+            </button>
+          )}
+
+          <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#171719]/95 backdrop-blur border-t border-white/10 px-2 py-2 flex justify-around z-30">
+            {[
+              { id: 'inicio', label: 'Início', icon: '🏠' },
+              { id: 'busca', label: 'Busca', icon: '🔎' },
+              { id: 'eventos', label: 'Eventos', icon: '📅' },
+              { id: 'sacola', label: 'Sacola', icon: '🛍️' }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={'flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-semibold ' + (
+                  activeTab === tab.id ? 'text-[#EA1D2C]' : 'text-zinc-400'
+                )}
+              >
+                <span className="text-base leading-none">{tab.icon}</span>
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </nav>
+
+          {modalProduct && (
+            <div className="fixed inset-0 z-50 bg-black/80 flex items-end justify-center">
+              <div className="bg-[#171719] w-full max-w-md rounded-t-3xl p-4 max-h-[85vh] overflow-y-auto space-y-4 border-t border-white/10">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-extrabold text-base">{modalProduct.name}</h3>
+                  <button type="button" onClick={() => setModalProduct(null)} className="text-zinc-400 text-lg">✕</button>
+                </div>
+                <img
+                  src={customImages[modalProduct.id] || modalProduct.image}
+                  alt={modalProduct.name}
+                  className="w-full h-40 object-cover rounded-2xl"
+                />
+                <p className="text-xs text-zinc-400">{modalProduct.description}</p>
+
+                <div>
+                  <div className="text-xs font-bold mb-2">Escolha o tamanho / opção</div>
+                  <div className="space-y-2">
+                    {modalProduct.sizes.map((s, idx) => (
+                      <label
+                        key={s.label}
+                        className="flex items-center justify-between bg-zinc-900 px-3 py-2.5 rounded-xl text-xs cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            checked={modalSizeIdx === idx}
+                            onChange={() => setModalSizeIdx(idx)}
+                          />
+                          {s.label}
+                        </span>
+                        <span className="text-amber-400 font-semibold">
+                          {s.add === 0 ? 'Incluso' : s.add > 0 ? '+ ' + formatBRL(s.add) : formatBRL(s.add)}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-xs font-bold mb-2">Adicionais opcionais</div>
+                  <div className="space-y-2">
+                    {EXTRAS.map((ex) => (
+                      <label key={ex.id} className="flex items-center justify-between bg-zinc-900 px-3 py-2 rounded-xl text-xs cursor-pointer">
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={modalExtras.includes(ex.id)}
+                            onChange={(e) => {
+                              setModalExtras((prev) =>
+                                e.target.checked ? [...prev, ex.id] : prev.filter((x) => x !== ex.id)
+                              );
+                            }}
+                          />
+                          {ex.label}
+                        </span>
+                        <span className="text-zinc-300">+ {formatBRL(ex.price)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <textarea
+                  rows="2"
+                  value={modalNote}
+                  onChange={(e) => setModalNote(e.target.value)}
+                  placeholder="Alguma observação? Ex: sem cebola..."
+                  className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                />
+
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center bg-zinc-900 rounded-xl border border-white/10">
+                    <button type="button" onClick={() => setModalQty((q) => Math.max(1, q - 1))} className="px-3 py-2 font-bold">-</button>
+                    <span className="px-2 text-sm font-bold">{modalQty}</span>
+                    <button type="button" onClick={() => setModalQty((q) => q + 1)} className="px-3 py-2 font-bold">+</button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addToBag}
+                    className="flex-1 bg-[#EA1D2C] text-white font-bold py-3 rounded-xl text-sm"
+                  >
+                    Adicionar à Sacola
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {evPixModal && (
+            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+              <div className="bg-[#171719] border border-white/10 rounded-2xl p-5 w-full max-w-sm space-y-3 text-center">
+                <h3 className="font-extrabold text-base">Pagamento do Sinal (Pix)</h3>
+                <p className="text-xs text-zinc-400">
+                  Para confirmar a data <strong>{evPixModal.date}</strong> ({evPixModal.type}), faça o Pix do sinal:
+                </p>
+                <div className="text-2xl font-extrabold text-amber-400">
+                  {formatBRL(evPixModal.deposit)}
+                </div>
+                <div className="bg-zinc-900 border border-white/10 rounded-xl p-2.5 text-[10px] break-all text-zinc-300">
+                  00020126580014BR.GOV.BCB.PIX0136donaana-eventos-{evPixModal.id}5204000053039865802BR
+                </div>
+                <button
+                  type="button"
+                  onClick={confirmPixPayment}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm"
+                >
+                  Confirmar Pagamento (Simulação)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEvPixModal(null)}
+                  className="w-full text-xs text-zinc-400 py-1"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showAdminLogin && (
+            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+              <form onSubmit={handleAdminLogin} className="bg-[#171719] border border-white/10 rounded-2xl p-5 w-full max-w-xs space-y-3">
+                <h3 className="font-extrabold text-base text-center">Área Restrita — Admin</h3>
+                <input
+                  type="password"
+                  value={adminPin}
+                  onChange={(e) => setAdminPin(e.target.value)}
+                  placeholder="Digite a senha"
+                  className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white text-center"
+                />
+                {adminError && <p className="text-xs text-[#EA1D2C] text-center">{adminError}</p>}
+                <button type="submit" className="w-full bg-[#EA1D2C] font-bold py-2.5 rounded-xl text-sm">
+                  Entrar
+                </button>
+                <button type="button" onClick={() => setShowAdminLogin(false)} className="w-full text-xs text-zinc-400">
+                  Cancelar
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
